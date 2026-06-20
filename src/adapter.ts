@@ -8,14 +8,16 @@ import type {
   ReturnAddress,
   LogisticsInfo,
   LogisticsEvent,
-  RefundNode
+  RefundNode,
+  InternalNote
 } from './types';
 
 export class MappingError extends Error {
   constructor(
     message: string,
     public field?: string,
-    public sourceData?: unknown
+    public sourceData?: unknown,
+    public section?: string
   ) {
     super(message);
     this.name = 'MappingError';
@@ -63,12 +65,13 @@ export function validateOrderInfo(order: Partial<OrderInfo>): asserts order is O
     throw new MappingError(
       `订单数据缺少必填字段：${missing.join('、')}`,
       missing.join(','),
-      order
+      order,
+      'order'
     );
   }
 
   if (!Array.isArray(order.products) || order.products.length === 0) {
-    throw new MappingError('订单商品列表不能为空', 'products', order);
+    throw new MappingError('订单商品列表不能为空', 'products', order, 'order');
   }
 }
 
@@ -79,7 +82,8 @@ export function validateReturnProgress(progress: Partial<ReturnProgress>): asser
     throw new MappingError(
       `进度数据缺少必填字段：${missing.join('、')}`,
       missing.join(','),
-      progress
+      progress,
+      'progress'
     );
   }
 }
@@ -133,7 +137,7 @@ export class DataAdapter {
       product.id = `product_${index}_${Date.now()}`;
     }
     if (!product.name) {
-      throw new MappingError(`第 ${index + 1} 个商品缺少名称`, 'name', source);
+      throw new MappingError(`第 ${index + 1} 个商品缺少名称`, 'name', source, 'product');
     }
 
     return product;
@@ -150,34 +154,127 @@ export class DataAdapter {
       || getValueByPath(source, this.config.progress?.refundNodes || 'refundNodes')
       || [];
 
+    const internalNotesSource = sourceObj?.internalNotes
+      || getValueByPath(source, this.config.progress?.internalNotes || 'internalNotes')
+      || [];
+
+    let progressNodes: ProgressNode[] = [];
+    let refundNodes: RefundNode[] = [];
+    let audit: AuditResult | undefined;
+    let returnAddress: ReturnAddress | undefined;
+    let logistics: LogisticsInfo | undefined;
+    let internalNotes: InternalNote[] | undefined;
+
+    try {
+      progressNodes = Array.isArray(progressNodesSource)
+        ? progressNodesSource.map((n) => this.mapProgressNode(n))
+        : [];
+    } catch (err) {
+      if (err instanceof MappingError) {
+        err.section = 'progress.progressNodes';
+      }
+      throw err;
+    }
+
+    try {
+      refundNodes = Array.isArray(refundNodesSource)
+        ? refundNodesSource.map((n) => this.mapRefundNode(n))
+        : [];
+    } catch (err) {
+      if (err instanceof MappingError) {
+        err.section = 'progress.refundNodes';
+      }
+      throw err;
+    }
+
+    try {
+      if (sourceObj?.audit) {
+        audit = this.mapAudit(sourceObj.audit);
+      }
+    } catch (err) {
+      if (err instanceof MappingError) {
+        err.section = 'progress.audit';
+      }
+      throw err;
+    }
+
+    try {
+      if (sourceObj?.returnAddress) {
+        returnAddress = this.mapAddress(sourceObj.returnAddress);
+      }
+    } catch (err) {
+      if (err instanceof MappingError) {
+        err.section = 'progress.returnAddress';
+      }
+      throw err;
+    }
+
+    try {
+      if (sourceObj?.logistics) {
+        logistics = this.mapLogistics(sourceObj.logistics);
+      }
+    } catch (err) {
+      if (err instanceof MappingError) {
+        err.section = 'progress.logistics';
+      }
+      throw err;
+    }
+
+    try {
+      if (internalNotesSource && Array.isArray(internalNotesSource)) {
+        internalNotes = internalNotesSource.map((n) => this.mapInternalNote(n));
+      }
+    } catch (err) {
+      if (err instanceof MappingError) {
+        err.section = 'progress.internalNotes';
+      }
+      throw err;
+    }
+
     const progress = mapObject<ReturnProgress>(source, this.config.progress, {
       status: sourceObj?.status as ReturnProgress['status'],
       estimatedCompletionTime: (sourceObj?.estimatedCompletionTime as string) || undefined,
-      progressNodes: Array.isArray(progressNodesSource)
-        ? progressNodesSource.map((n) => this.mapProgressNode(n))
-        : [],
-      audit: sourceObj?.audit ? this.mapAudit(sourceObj.audit) : undefined,
-      returnAddress: sourceObj?.returnAddress ? this.mapAddress(sourceObj.returnAddress) : undefined,
-      logistics: sourceObj?.logistics ? this.mapLogistics(sourceObj.logistics) : undefined,
-      refundNodes: Array.isArray(refundNodesSource)
-        ? refundNodesSource.map((n) => this.mapRefundNode(n))
-        : [],
+      progressNodes,
+      audit,
+      returnAddress,
+      logistics,
+      refundNodes,
+      internalNotes,
       canUrge: (sourceObj?.canUrge as boolean) || undefined,
-      canCancel: (sourceObj?.canCancel as boolean) || undefined
+      canCancel: (sourceObj?.canCancel as boolean) || undefined,
+      canAddNote: (sourceObj?.canAddNote as boolean) || undefined
     });
 
-    validateReturnProgress(progress);
+    try {
+      validateReturnProgress(progress);
+    } catch (err) {
+      if (err instanceof MappingError) {
+        err.section = 'progress';
+      }
+      throw err;
+    }
     return progress;
   }
 
   mapProgressNode(source: unknown): ProgressNode {
+    const sourceObj = source as Record<string, unknown>;
+    const notesSource = sourceObj?.internalNotes
+      || getValueByPath(source, this.config.progressNode?.internalNotes || 'internalNotes')
+      || [];
+
+    let internalNotes: InternalNote[] | undefined;
+    if (notesSource && Array.isArray(notesSource)) {
+      internalNotes = notesSource.map((n) => this.mapInternalNote(n));
+    }
+
     return mapObject<ProgressNode>(source, this.config.progressNode, {
       key: (source as Record<string, unknown>)?.key as ProgressNode['key'] || 'apply',
       status: (source as Record<string, unknown>)?.status as ProgressNode['status'] || 'pending',
       title: (source as Record<string, unknown>)?.title as string || '',
       time: ((source as Record<string, unknown>)?.time as string) || undefined,
       description: ((source as Record<string, unknown>)?.description as string) || undefined,
-      operator: ((source as Record<string, unknown>)?.operator as string) || undefined
+      operator: ((source as Record<string, unknown>)?.operator as string) || undefined,
+      internalNotes
     });
   }
 
@@ -203,7 +300,7 @@ export class DataAdapter {
     });
 
     if (!address.name || !address.phone || !address.province || !address.city || !address.detail) {
-      throw new MappingError('寄回地址信息不完整', 'returnAddress', source);
+      throw new MappingError('寄回地址信息不完整', 'returnAddress', source, 'address');
     }
 
     return address;
@@ -215,14 +312,24 @@ export class DataAdapter {
       || getValueByPath(source, this.config.logistics?.events || 'events')
       || [];
 
+    let events: LogisticsEvent[] = [];
+    try {
+      events = Array.isArray(eventsSource)
+        ? eventsSource.map((e) => this.mapLogisticsEvent(e))
+        : [];
+    } catch (err) {
+      if (err instanceof MappingError) {
+        err.section = 'logistics.events';
+      }
+      throw err;
+    }
+
     return mapObject<LogisticsInfo>(source, this.config.logistics, {
       company: sourceObj?.company as string || '',
       companyCode: (sourceObj?.companyCode as string) || undefined,
       trackingNo: sourceObj?.trackingNo as string || '',
       status: (sourceObj?.status as LogisticsInfo['status']) || 'pending',
-      events: Array.isArray(eventsSource)
-        ? eventsSource.map((e) => this.mapLogisticsEvent(e))
-        : []
+      events
     });
   }
 
@@ -244,6 +351,23 @@ export class DataAdapter {
       amount: ((source as Record<string, unknown>)?.amount as number) || undefined,
       channel: ((source as Record<string, unknown>)?.channel as string) || undefined
     });
+  }
+
+  mapInternalNote(source: unknown): InternalNote {
+    const note = mapObject<InternalNote>(source, this.config.internalNote, {
+      id: (source as Record<string, unknown>)?.id as string || `note_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+      nodeKey: ((source as Record<string, unknown>)?.nodeKey as InternalNote['nodeKey']) || undefined,
+      content: (source as Record<string, unknown>)?.content as string || '',
+      operator: ((source as Record<string, unknown>)?.operator as string) || undefined,
+      createdAt: (source as Record<string, unknown>)?.createdAt as string || new Date().toISOString(),
+      isInternal: (source as Record<string, unknown>)?.isInternal as boolean ?? true
+    });
+
+    if (!note.content) {
+      throw new MappingError('内部备注内容不能为空', 'content', source, 'internalNote');
+    }
+
+    return note;
   }
 }
 

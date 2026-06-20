@@ -6,7 +6,7 @@ export interface ModalOptions {
   content: HTMLElement | string;
   confirmText?: string;
   cancelText?: string;
-  onConfirm?: () => void | Promise<void>;
+  onConfirm?: () => void | boolean | Promise<void> | Promise<boolean>;
   onCancel?: () => void;
   showCancel?: boolean;
 }
@@ -69,8 +69,10 @@ export function showModal(options: ModalOptions): () => void {
     confirmBtn.classList.add('rp-btn--loading');
     (confirmBtn as HTMLButtonElement).disabled = true;
     try {
-      await onConfirm?.();
-      destroy();
+      const result = await onConfirm?.();
+      if (result !== false) {
+        destroy();
+      }
     } finally {
       confirmBtn.classList.remove('rp-btn--loading');
       (confirmBtn as HTMLButtonElement).disabled = false;

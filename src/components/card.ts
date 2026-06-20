@@ -11,7 +11,10 @@ import type {
   ProgressStatus,
   UrgeState,
   ProductReturnData,
-  ReturnSubmitData
+  ReturnSubmitData,
+  InternalNote,
+  ProgressNodeKey,
+  SDKEventData
 } from '../types';
 import { i18n } from '../i18n';
 import { eventManager } from '../event';
@@ -40,12 +43,14 @@ export interface CardOptions {
   theme?: Partial<ThemeConfig>;
   perProductReason?: boolean;
   urgeState?: UrgeState;
+  showInternalNotes?: boolean;
   showLangSwitcher?: boolean;
   locales?: Locale[];
   onSubmit?: (data: ReturnSubmitData) => Promise<void>;
   onCancel?: (orderId: string, reason?: string) => Promise<void>;
   onUrge?: (orderId: string) => Promise<void>;
   onUrgeStateChange?: (state: UrgeState) => void;
+  onAddNote?: (note: { nodeKey?: ProgressNodeKey; content: string }) => Promise<InternalNote>;
   onLocaleChange?: (locale: Locale) => void;
   onRerender?: () => void;
 }
@@ -84,12 +89,14 @@ export function createCard(options: CardOptions): HTMLElement {
     theme: customTheme,
     perProductReason = false,
     urgeState: initialUrgeState,
+    showInternalNotes = false,
     showLangSwitcher = true,
     locales,
     onSubmit,
     onCancel,
     onUrge,
     onUrgeStateChange,
+    onAddNote,
     onLocaleChange,
     onRerender
   } = options;
@@ -124,6 +131,71 @@ export function createCard(options: CardOptions): HTMLElement {
   let subReasonValue = '';
   let remarkValue = '';
   let uploadedImages: UploadedImage[] = [];
+
+  const openAddNoteModal = (nodeKey?: ProgressNodeKey) => {
+    const textarea = el('textarea', {
+      class: 'rp-textarea',
+      placeholder: i18n.t('note.placeholder'),
+      rows: '4'
+    }) as HTMLTextAreaElement;
+    const box = el('div');
+    box.appendChild(textarea);
+
+    const destroy = showModal({
+      title: i18n.t('note.addTitle'),
+      content: box,
+      onConfirm: async () => {
+        const content = textarea.value.trim();
+        if (!content) {
+          showToast(i18n.t('note.emptyHint'), 'warning');
+          return false;
+        }
+        try {
+          if (onAddNote) {
+            await onAddNote({ nodeKey, content });
+          }
+          eventManager.emit('addNote', { orderId: order.orderId, nodeKey, content, timestamp: Date.now() } as unknown as SDKEventData);
+          showToast(i18n.t('note.addSuccess'), 'success');
+          onRerender?.();
+          return true;
+        } catch (err) {
+          showToast(i18n.t('note.addFailed'), 'error');
+          return false;
+        }
+      }
+    });
+  };
+
+  const renderInternalNotes = (parent: HTMLElement, notes: InternalNote[] | undefined, nodeKey?: ProgressNodeKey) => {
+    if (!showInternalNotes || !notes || notes.length === 0) return;
+
+    const notesWrap = el('div', { class: 'rp-internal-notes' });
+    notes.forEach((note) => {
+      const noteItem = el('div', { class: 'rp-internal-note' });
+      const noteHead = el('div', { class: 'rp-internal-note__head' });
+      noteHead.appendChild(el('span', { class: 'rp-internal-note__badge' }, i18n.t('note.badge')));
+      if (note.operator) {
+        noteHead.appendChild(el('span', { class: 'rp-internal-note__operator' }, note.operator));
+      }
+      if (note.createdAt) {
+        noteHead.appendChild(el('span', { class: 'rp-internal-note__time' }, note.createdAt));
+      }
+      noteItem.appendChild(noteHead);
+      noteItem.appendChild(el('div', { class: 'rp-internal-note__content' }, note.content));
+      notesWrap.appendChild(noteItem);
+    });
+    parent.appendChild(notesWrap);
+  };
+
+  const renderAddNoteBtn = (parent: HTMLElement, nodeKey?: ProgressNodeKey) => {
+    if (!showInternalNotes || !onAddNote) return;
+    const btn = el('button', { class: 'rp-add-note-btn' }, `+ ${i18n.t('note.addBtn')}`);
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      openAddNoteModal(nodeKey);
+    });
+    parent.appendChild(btn);
+  };
 
   const render = () => {
     card.innerHTML = '';
@@ -354,7 +426,14 @@ export function createCard(options: CardOptions): HTMLElement {
 
     const timelineSection = el('div', { class: 'rp-section' });
     timelineSection.appendChild(el('h3', { class: 'rp-section-title' }, i18n.t('progress.title')));
-    timelineSection.appendChild(createProgressTimeline(progress.progressNodes));
+    timelineSection.appendChild(
+      createProgressTimeline(progress.progressNodes, {
+        onNodeRender: (node, contentEl) => {
+          renderInternalNotes(contentEl, node.internalNotes, node.key);
+          renderAddNoteBtn(contentEl, node.key);
+        }
+      })
+    );
     parent.appendChild(timelineSection);
 
     if (progress.audit) {
@@ -403,6 +482,14 @@ export function createCard(options: CardOptions): HTMLElement {
         })
       );
       parent.appendChild(refundSection);
+    }
+
+    if (showInternalNotes && (progress.internalNotes || onAddNote)) {
+      const notesSection = el('div', { class: 'rp-section' });
+      notesSection.appendChild(el('h3', { class: 'rp-section-title' }, i18n.t('note.sectionTitle')));
+      renderInternalNotes(notesSection, progress.internalNotes);
+      renderAddNoteBtn(notesSection);
+      parent.appendChild(notesSection);
     }
 
     renderActions(parent, progress.status, progress.canUrge, progress.canCancel);
@@ -795,6 +882,8 @@ export function createCard(options: CardOptions): HTMLElement {
 
           productReturns.push({
             productId: product.id,
+            returnType: order.returnType,
+            quantity: product.quantity || 1,
             reasonValue: state.reasonValue,
             subReasonValue: state.subReasonValue || undefined,
             remark: state.remarkValue || undefined,

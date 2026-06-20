@@ -5,7 +5,9 @@ import type {
   OrderInfo,
   ReturnProgress,
   Locale,
-  UrgeState
+  UrgeState,
+  InternalNote,
+  ProgressNodeKey
 } from './types';
 import { i18n } from './i18n';
 import { eventManager } from './event';
@@ -15,6 +17,14 @@ import { showToast } from './components/toast';
 import { createCard } from './components/card';
 
 import './styles.css';
+
+interface OrderState {
+  order: OrderInfo;
+  progress: ReturnProgress | null;
+  urgeState: UrgeState;
+  showSubmitPanel: boolean;
+  loaded: boolean;
+}
 
 export class ReturnProgressSDK implements SDKInstance {
   private config: SDKConfig;
@@ -26,8 +36,10 @@ export class ReturnProgressSDK implements SDKInstance {
   private visible = true;
   private dataAdapter: DataAdapter;
   private urgeStates: Record<string, UrgeState> = {};
+  private orderStates: Record<string, OrderState> = {};
   private loadingRetryCount = 0;
   private loadingMaxRetries = 2;
+  private currentOrderId: string | null = null;
 
   constructor() {
     this.config = {};
@@ -133,6 +145,7 @@ export class ReturnProgressSDK implements SDKInstance {
         urgeConfig: this.config.urge,
         theme: this.config.theme,
         perProductReason: this.config.perProductReason,
+        showInternalNotes: this.config.showInternalNotes ?? this.config.workspaceMode,
         urgeState: this.getUrgeState(this.order!.orderId),
         onSubmit: this.config.submitReturn,
         onCancel: this.config.cancelReturn,
@@ -140,6 +153,11 @@ export class ReturnProgressSDK implements SDKInstance {
         onUrgeStateChange: (state) => {
           this.setUrgeState(this.order!.orderId, state);
         },
+        onAddNote: this.config.addNoteHandler
+          ? (note) => {
+              return this.config.addNoteHandler!(this.order!.orderId, note);
+            }
+          : undefined,
         onLocaleChange: (locale) => {
           this.config.locale = locale;
         },
@@ -154,6 +172,8 @@ export class ReturnProgressSDK implements SDKInstance {
       if (!this.visible) {
         this.cardEl.classList.add('rp-hidden');
       }
+
+      this.saveCurrentOrderState(shouldShowSubmit, true);
     };
 
     if (!hasProgress && hasFetchProgress && !showSubmitPanel) {
@@ -255,6 +275,7 @@ export class ReturnProgressSDK implements SDKInstance {
       urgeConfig: this.config.urge,
       theme: this.config.theme,
       perProductReason: this.config.perProductReason,
+      showInternalNotes: this.config.showInternalNotes ?? this.config.workspaceMode,
       urgeState: this.getUrgeState(this.order.orderId),
       onSubmit: this.config.submitReturn,
       onCancel: this.config.cancelReturn,
@@ -262,6 +283,11 @@ export class ReturnProgressSDK implements SDKInstance {
       onUrgeStateChange: (state) => {
         this.setUrgeState(this.order!.orderId, state);
       },
+      onAddNote: this.config.addNoteHandler
+        ? (note) => {
+            return this.config.addNoteHandler!(this.order!.orderId, note);
+          }
+        : undefined,
       onLocaleChange: (locale) => {
         this.config.locale = locale;
       },
@@ -275,6 +301,71 @@ export class ReturnProgressSDK implements SDKInstance {
 
     if (!this.visible) {
       this.cardEl.classList.add('rp-hidden');
+    }
+
+    this.saveCurrentOrderState(shouldShowSubmit, true);
+  }
+
+  private saveCurrentOrderState(showSubmitPanel: boolean, loaded: boolean): void {
+    if (!this.order) return;
+    this.orderStates[this.order.orderId] = {
+      order: this.order,
+      progress: this.progress,
+      urgeState: this.getUrgeState(this.order.orderId),
+      showSubmitPanel,
+      loaded
+    };
+    this.currentOrderId = this.order.orderId;
+  }
+
+  switchOrder(order: OrderInfo, progress?: ReturnProgress): void {
+    if (!this.initialized) {
+      throw new Error('[ReturnProgressSDK] Not initialized. Call init() first.');
+    }
+    if (!this.container) {
+      throw new Error('[ReturnProgressSDK] No container rendered yet. Call render() first.');
+    }
+
+    if (this.order) {
+      this.saveCurrentOrderState(!this.progress, true);
+    }
+
+    const orderId = order.orderId || (order as unknown as Record<string, unknown>)?.orderId as string;
+    const cached = this.orderStates[orderId];
+
+    try {
+      if (cached) {
+        this.order = cached.order;
+        this.progress = cached.progress;
+        this.setUrgeState(orderId, cached.urgeState);
+      } else {
+        this.order = this.dataAdapter.mapOrder(order);
+        if (progress) {
+          this.progress = this.dataAdapter.mapProgress(progress);
+        } else {
+          this.progress = null;
+        }
+      }
+    } catch (err) {
+      eventManager.emitError(orderId, err as Error, 'DATA_MAPPING_ERROR');
+      this.renderMappingError(this.container!, err as MappingError);
+      return;
+    }
+
+    eventManager.emit('switchOrder', { orderId: this.order.orderId, value: this.currentOrderId, timestamp: Date.now() });
+    this.currentOrderId = this.order.orderId;
+
+    const hasProgress = this.progress != null;
+    const hasFetchProgress = typeof this.config.fetchProgress === 'function';
+    const showSubmitPanel = cached ? cached.showSubmitPanel : !this.progress;
+
+    if (!hasProgress && hasFetchProgress && !showSubmitPanel) {
+      const renderOpts = { container: this.container!, order: this.order! };
+      this.renderLoading(this.container!, renderOpts);
+      this.loadingRetryCount = 0;
+      this.fetchAndRenderProgress(renderOpts, this.container!);
+    } else {
+      this.rerender();
     }
   }
 
@@ -290,6 +381,7 @@ export class ReturnProgressSDK implements SDKInstance {
       </svg>
       <div class="rp-error-msg">${i18n.t('error.mapping')}</div>
       <div class="rp-error-detail">
+        ${err.section ? `${i18n.t('error.mappingSection')}：${err.section}<br>` : ''}
         ${i18n.t('error.mappingField')}：${err.field || 'unknown'}<br>
         ${i18n.t('error.mappingMsg')}：${err.message}
       </div>

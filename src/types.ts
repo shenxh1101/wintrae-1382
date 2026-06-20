@@ -49,6 +49,7 @@ export interface ProgressNode {
   time?: string;
   description?: string;
   operator?: string;
+  internalNotes?: InternalNote[];
 }
 
 export interface AuditResult {
@@ -101,8 +102,10 @@ export interface ReturnProgress {
   returnAddress?: ReturnAddress;
   logistics?: LogisticsInfo;
   refundNodes: RefundNode[];
+  internalNotes?: InternalNote[];
   canUrge?: boolean;
   canCancel?: boolean;
+  canAddNote?: boolean;
 }
 
 export interface ReturnReason {
@@ -123,10 +126,21 @@ export interface UploadedImage {
 
 export interface ProductReturnData {
   productId: string;
+  returnType: ReturnType;
+  quantity: number;
   reasonValue: string;
   subReasonValue?: string;
   remark?: string;
   images: UploadedImage[];
+}
+
+export interface InternalNote {
+  id: string;
+  nodeKey?: ProgressNodeKey;
+  content: string;
+  operator?: string;
+  createdAt: string;
+  isInternal?: boolean;
 }
 
 export interface ReturnSubmitData {
@@ -148,6 +162,7 @@ export interface DataMappingConfig {
   logistics?: Partial<Record<keyof LogisticsInfo, string>>;
   logisticsEvent?: Partial<Record<keyof LogisticsEvent, string>>;
   refundNode?: Partial<Record<keyof RefundNode, string>>;
+  internalNote?: Partial<Record<keyof InternalNote, string>>;
 }
 
 export interface UrgeState {
@@ -167,6 +182,8 @@ export type SDKEventType =
   | 'expand'
   | 'collapse'
   | 'changeLanguage'
+  | 'switchOrder'
+  | 'addNote'
   | 'error';
 
 export interface SDKEventData {
@@ -205,6 +222,9 @@ export interface SDKConfig {
   theme?: Partial<ThemeConfig>;
   dataMapping?: DataMappingConfig;
   perProductReason?: boolean;
+  workspaceMode?: boolean;
+  showInternalNotes?: boolean;
+  addNoteHandler?: (orderId: string, note: { nodeKey?: ProgressNodeKey; content: string }) => Promise<InternalNote>;
   fetchProgress?: (orderId: string) => Promise<ReturnProgress | null | undefined>;
   submitReturn?: (data: ReturnSubmitData) => Promise<void>;
   cancelReturn?: (orderId: string, reason?: string) => Promise<void>;
@@ -237,9 +257,11 @@ export interface SDKInstance {
   init(config: SDKConfig): void;
   bindOrder(order: OrderInfo, progress?: ReturnProgress): void;
   render(options: RenderOptions): void;
+  switchOrder(order: OrderInfo, progress?: ReturnProgress): void;
   setLocale(locale: Locale): void;
   destroy(): void;
   updateProgress(progress: ReturnProgress): void;
   show(): void;
   hide(): void;
+  on(handler: Parameters<typeof import('./event').eventManager.on>[0]): () => void;
 }

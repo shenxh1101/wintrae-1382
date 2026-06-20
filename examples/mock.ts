@@ -1,4 +1,4 @@
-import type { OrderInfo, ReturnProgress, ReturnReason, UploadedImage } from '../src/types';
+import type { OrderInfo, ReturnProgress, ReturnReason, UploadedImage, InternalNote, ProgressNodeKey } from '../src/types';
 
 export const mockOrder: OrderInfo = {
   orderId: 'ORD10086',
@@ -345,6 +345,242 @@ export const mockBackendMappingConfig = {
     price: 'unit_price',
     spec: 'spec_info',
     quantity: 'count'
+  },
+  progress: {
+    status: 'current_status',
+    estimatedCompletionTime: 'estimate_time',
+    progressNodes: 'process_list',
+    audit: 'audit_info',
+    returnAddress: 'return_addr',
+    logistics: 'delivery_info',
+    refundNodes: 'refund_list',
+    canUrge: 'allow_urge',
+    canCancel: 'allow_cancel',
+    canAddNote: 'allow_add_note',
+    internalNotes: 'op_logs'
+  },
+  progressNode: {
+    key: 'node_code',
+    status: 'node_status',
+    title: 'node_name',
+    time: 'operate_time',
+    description: 'node_desc',
+    operator: 'operator_name'
+  },
+  audit: {
+    status: 'audit_result',
+    auditor: 'auditor_name',
+    auditTime: 'audit_time',
+    reason: 'reject_reason',
+    remark: 'audit_remark'
+  },
+  address: {
+    name: 'receiver',
+    phone: 'mobile',
+    province: 'province_name',
+    city: 'city_name',
+    district: 'district_name',
+    detail: 'address_detail',
+    zipCode: 'postal_code'
+  },
+  logistics: {
+    company: 'express_company',
+    companyCode: 'express_code',
+    trackingNo: 'waybill_no',
+    status: 'delivery_status',
+    events: 'track_list'
+  },
+  logisticsEvent: {
+    time: 'track_time',
+    status: 'track_status',
+    description: 'track_desc',
+    location: 'track_location'
+  },
+  refundNode: {
+    key: 'refund_stage',
+    title: 'refund_title',
+    status: 'refund_status',
+    time: 'refund_time',
+    amount: 'refund_money',
+    channel: 'pay_way'
+  },
+  internalNote: {
+    id: 'log_id',
+    nodeKey: 'node_code',
+    content: 'remark_content',
+    operator: 'operator',
+    createdAt: 'create_time',
+    isInternal: 'is_inner'
   }
 };
+
+export const mockProgressWithNotes: ReturnProgress = {
+  ...mockProgress,
+  internalNotes: [
+    {
+      id: 'note_001',
+      content: '客户催单，已联系仓库优先处理',
+      operator: '客服小王',
+      createdAt: '2024-06-22T11:30:00+08:00',
+      isInternal: true
+    },
+    {
+      id: 'note_002',
+      content: '用户反馈商品颜色发错，已核实补发',
+      operator: '客服小李',
+      createdAt: '2024-06-22T15:45:00+08:00',
+      isInternal: true
+    }
+  ],
+  progressNodes: mockProgress.progressNodes.map((node) => {
+    if (node.key === 'audit') {
+      return {
+        ...node,
+        internalNotes: [
+          {
+            id: 'note_audit_001',
+            nodeKey: 'audit',
+            content: '加急审核，备注客户是 VIP',
+            operator: '主管-张经理',
+            createdAt: '2024-06-21T13:00:00+08:00',
+            isInternal: true
+          }
+        ]
+      };
+    }
+    return node;
+  }),
+  canAddNote: true
+};
+
+export const mockOrder2: OrderInfo = {
+  orderId: 'ORD30099',
+  orderNo: '2024062300010099',
+  returnOrderNo: 'RT202406230002',
+  returnType: 'exchange',
+  products: [
+    {
+      id: 'SKU201',
+      name: '女士连衣裙夏季新款法式复古',
+      image: 'https://dummyimage.com/200x200/f3f4f6/6b7280&text=Dress',
+      spec: '黑色 / M',
+      quantity: 1,
+      price: 259.0
+    }
+  ],
+  totalAmount: 259.0,
+  refundAmount: 0,
+  createdAt: '2024-06-23T09:10:00+08:00',
+  currency: 'CNY'
+};
+
+export const mockProgress2: ReturnProgress = {
+  status: 'pending',
+  estimatedCompletionTime: '2024-07-02T18:00:00+08:00',
+  progressNodes: [
+    {
+      key: 'apply',
+      status: 'done',
+      title: '提交申请',
+      time: '2024-06-23T09:10:00+08:00',
+      description: '用户提交换货申请',
+      operator: '李四 (买家)'
+    },
+    {
+      key: 'audit',
+      status: 'active',
+      title: '商家审核',
+      description: '审核中，请耐心等待'
+    },
+    {
+      key: 'ship',
+      status: 'pending',
+      title: '寄回商品'
+    },
+    {
+      key: 'receive',
+      status: 'pending',
+      title: '商家收货'
+    },
+    {
+      key: 'refund',
+      status: 'pending',
+      title: '换货发出'
+    },
+    {
+      key: 'complete',
+      status: 'pending',
+      title: '完成'
+    }
+  ],
+  refundNodes: [
+    {
+      key: 'apply',
+      title: '申请换货',
+      status: 'done',
+      time: '2024-06-23T09:10:00+08:00'
+    },
+    {
+      key: 'audit',
+      title: '审核通过',
+      status: 'active'
+    },
+    {
+      key: 'refund',
+      title: '换货发出',
+      status: 'pending'
+    }
+  ],
+  internalNotes: [
+    {
+      id: 'note_ord2_001',
+      content: '换货订单，库存充足可直接发',
+      operator: '客服小周',
+      createdAt: '2024-06-23T10:00:00+08:00',
+      isInternal: true
+    }
+  ],
+  canUrge: true,
+  canCancel: true,
+  canAddNote: true
+};
+
+export const mockOrder3: OrderInfo = {
+  orderId: 'ORD40100',
+  orderNo: '2024062400010100',
+  returnType: 'refund_only',
+  products: [
+    {
+      id: 'SKU301',
+      name: '智能手表运动监测心率血氧',
+      image: 'https://dummyimage.com/200x200/f3f4f6/6b7280&text=Watch',
+      spec: '银色 / 标准版',
+      quantity: 1,
+      price: 599.0
+    }
+  ],
+  totalAmount: 599.0,
+  refundAmount: 599.0,
+  createdAt: '2024-06-24T16:40:00+08:00',
+  currency: 'CNY'
+};
+
+let noteCounter = 100;
+
+export async function mockAddNote(
+  orderId: string,
+  note: { nodeKey?: ProgressNodeKey; content: string }
+): Promise<InternalNote> {
+  console.log('Add note for order:', orderId, note);
+  await new Promise((r) => setTimeout(r, 500));
+  noteCounter++;
+  return {
+    id: `note_new_${noteCounter}`,
+    nodeKey: note.nodeKey,
+    content: note.content,
+    operator: '当前客服',
+    createdAt: new Date().toISOString(),
+    isInternal: true
+  };
+}
 

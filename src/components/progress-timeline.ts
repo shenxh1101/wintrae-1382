@@ -2,7 +2,11 @@ import type { ProgressNode } from '../types';
 import { i18n } from '../i18n';
 import { el, classNames } from '../utils';
 
-export function createProgressTimeline(nodes: ProgressNode[]): HTMLElement {
+interface TimelineOptions {
+  onNodeRender?: (node: ProgressNode, itemEl: HTMLElement) => void;
+}
+
+export function createProgressTimeline(nodes: ProgressNode[], options: TimelineOptions = {}): HTMLElement {
   const ul = el('ul', { class: 'rp-timeline' });
 
   nodes.forEach((node) => {
@@ -38,6 +42,10 @@ export function createProgressTimeline(nodes: ProgressNode[]): HTMLElement {
     if (node.operator) {
       const op = el('div', { class: 'rp-timeline-operator' }, node.operator);
       content.appendChild(op);
+    }
+
+    if (options.onNodeRender) {
+      options.onNodeRender(node, content);
     }
 
     li.appendChild(content);

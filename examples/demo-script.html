@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>退换货进度 SDK - Script 标签接入示例</title>
+  <link rel="stylesheet" href="../dist/style.css">
+  <style>
+    body {
+      margin: 0;
+      padding: 40px 20px;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: #f5f7fa;
+    }
+    .demo-container {
+      max-width: 500px;
+      margin: 0 auto;
+    }
+    .demo-title {
+      text-align: center;
+      color: #1f2937;
+      margin-bottom: 24px;
+    }
+    .code-box {
+      background: #1f2937;
+      color: #e5e7eb;
+      padding: 16px;
+      border-radius: 8px;
+      font-family: 'Consolas', 'Monaco', monospace;
+      font-size: 13px;
+      line-height: 1.6;
+      margin-bottom: 24px;
+      overflow-x: auto;
+      white-space: pre;
+    }
+    .code-box .kw { color: #c084fc; }
+    .code-box .str { color: #4ade80; }
+    .code-box .num { color: #fbbf24; }
+    .code-box .fn { color: #60a5fa; }
+    .code-box .cmt { color: #6b7280; }
+  </style>
+</head>
+<body>
+  <div class="demo-container">
+    <h2 class="demo-title">Script 标签接入示例</h2>
+
+    <div class="code-box"><span class="cmt">&lt;!-- 1. 引入样式和 JS --&gt;</span>
+&lt;<span class="kw">link</span> <span class="fn">rel</span>=<span class="str">"stylesheet"</span> <span class="fn">href</span>=<span class="str">"path/to/style.css"</span>&gt;
+&lt;<span class="kw">script</span> <span class="fn">src</span>=<span class="str">"path/to/index.umd.js"</span>&gt;&lt;/<span class="kw">script</span>&gt;
+
+<span class="cmt">&lt;!-- 2. 准备容器 --&gt;</span>
+&lt;<span class="kw">div</span> <span class="fn">id</span>=<span class="str">"return-progress"</span>&gt;&lt;/<span class="kw">div</span>&gt;
+
+<span class="cmt">&lt;!-- 3. 初始化并渲染 --&gt;</span>
+&lt;<span class="kw">script</span>&gt;
+  <span class="kw">var</span> sdk = <span class="kw">window</span>.ReturnProgressSDK.sdk;
+  sdk.<span class="fn">init</span>({
+    <span class="fn">locale</span>: <span class="str">'zh-CN'</span>,
+    <span class="fn">hideAmount</span>: <span class="kw">false</span>,
+    <span class="fn">urge</span>: {
+      <span class="fn">enabled</span>: <span class="kw">true</span>,
+      <span class="fn">cooldown</span>: <span class="num">60</span>,
+      <span class="fn">maxTimes</span>: <span class="num">3</span>,
+      <span class="fn">urgeHandler</span>: <span class="kw">function</span>(<span class="fn">orderId</span>) {
+        <span class="kw">return</span> <span class="kw">new</span> Promise(<span class="kw">function</span>(<span class="fn">resolve</span>) {
+          <span class="fn">setTimeout</span>(resolve, <span class="num">500</span>);
+        });
+      }
+    },
+    <span class="fn">onEvent</span>: <span class="kw">function</span>(<span class="fn">type</span>, <span class="fn">data</span>) {
+      <span class="fn">console</span>.<span class="fn">log</span>(<span class="str">'[SDK Event]'</span>, type, data);
+    }
+  });
+
+  sdk.<span class="fn">render</span>({
+    <span class="fn">container</span>: <span class="str">'#return-progress'</span>,
+    <span class="fn">order</span>: {
+      <span class="fn">orderId</span>: <span class="str">'ORD10086'</span>,
+      <span class="fn">orderNo</span>: <span class="str">'2024062000010086'</span>,
+      <span class="fn">returnType</span>: <span class="str">'return'</span>,
+      <span class="fn">products</span>: [{
+        <span class="fn">id</span>: <span class="str">'SKU001'</span>,
+        <span class="fn">name</span>: <span class="str">'纯棉短袖T恤'</span>,
+        <span class="fn">image</span>: <span class="str">'https://dummyimage.com/200x200/f3f4f6/6b7280&text=T-Shirt'</span>,
+        <span class="fn">spec</span>: <span class="str">'白色 / L'</span>,
+        <span class="fn">quantity</span>: <span class="num">1</span>,
+        <span class="fn">price</span>: <span class="num">99.0</span>
+      }],
+      <span class="fn">totalAmount</span>: <span class="num">298.0</span>,
+      <span class="fn">createdAt</span>: <span class="str">'2024-06-20T10:30:00+08:00'</span>
+    },
+    <span class="fn">progress</span>: {
+      <span class="fn">status</span>: <span class="str">'shipping'</span>,
+      <span class="fn">progressNodes</span>: [
+        { <span class="fn">key</span>: <span class="str">'apply'</span>, <span class="fn">status</span>: <span class="str">'done'</span>, <span class="fn">title</span>: <span class="str">'提交申请'</span>, <span class="fn">time</span>: <span class="str">'2024-06-21T09:15:00+08:00'</span> },
+        { <span class="fn">key</span>: <span class="str">'audit'</span>, <span class="fn">status</span>: <span class="str">'done'</span>, <span class="fn">title</span>: <span class="str">'商家审核'</span>, <span class="fn">time</span>: <span class="str">'2024-06-21T14:30:00+08:00'</span> },
+        { <span class="fn">key</span>: <span class="str">'ship'</span>, <span class="fn">status</span>: <span class="str">'active'</span>, <span class="fn">title</span>: <span class="str">'寄回商品'</span> },
+        { <span class="fn">key</span>: <span class="str">'receive'</span>, <span class="fn">status</span>: <span class="str">'pending'</span>, <span class="fn">title</span>: <span class="str">'商家收货'</span> },
+        { <span class="fn">key</span>: <span class="str">'refund'</span>, <span class="fn">status</span>: <span class="str">'pending'</span>, <span class="fn">title</span>: <span class="str">'退款处理'</span> },
+        { <span class="fn">key</span>: <span class="str">'complete'</span>, <span class="fn">status</span>: <span class="str">'pending'</span>, <span class="fn">title</span>: <span class="str">'完成'</span> }
+      ],
+      <span class="fn">refundNodes</span>: [
+        { <span class="fn">key</span>: <span class="str">'apply'</span>, <span class="fn">title</span>: <span class="str">'申请退款'</span>, <span class="fn">status</span>: <span class="str">'done'</span>, <span class="fn">amount</span>: <span class="num">298</span> },
+        { <span class="fn">key</span>: <span class="str">'audit'</span>, <span class="fn">title</span>: <span class="str">'审核通过'</span>, <span class="fn">status</span>: <span class="str">'done'</span> },
+        { <span class="fn">key</span>: <span class="str">'refund'</span>, <span class="fn">title</span>: <span class="str">'退款到账'</span>, <span class="fn">status</span>: <span class="str">'pending'</span> }
+      ],
+      <span class="fn">canUrge</span>: <span class="kw">true</span>,
+      <span class="fn">canCancel</span>: <span class="kw">true</span>
+    }
+  });
+&lt;/<span class="kw">script</span>&gt;</div>
+
+    <div id="return-progress"></div>
+  </div>
+
+  <script src="../dist/index.umd.js"></script>
+  <script>
+    var sdk = window.ReturnProgressSDK.sdk;
+
+    sdk.init({
+      locale: 'zh-CN',
+      hideAmount: false,
+      urge: {
+        enabled: true,
+        cooldown: 60,
+        maxTimes: 3,
+        urgeHandler: function(orderId) {
+          return new Promise(function(resolve) {
+            setTimeout(resolve, 500);
+          });
+        }
+      },
+      onEvent: function(type, data) {
+        console.log('[SDK Event]', type, data);
+      }
+    });
+
+    sdk.render({
+      container: '#return-progress',
+      order: {
+        orderId: 'ORD10086',
+        orderNo: '2024062000010086',
+        returnType: 'return',
+        products: [{
+          id: 'SKU001',
+          name: '纯棉短袖T恤',
+          image: 'https://dummyimage.com/200x200/f3f4f6/6b7280&text=T-Shirt',
+          spec: '白色 / L',
+          quantity: 1,
+          price: 99.0
+        }],
+        totalAmount: 298.0,
+        createdAt: '2024-06-20T10:30:00+08:00'
+      },
+      progress: {
+        status: 'shipping',
+        progressNodes: [
+          { key: 'apply', status: 'done', title: '提交申请', time: '2024-06-21T09:15:00+08:00' },
+          { key: 'audit', status: 'done', title: '商家审核', time: '2024-06-21T14:30:00+08:00' },
+          { key: 'ship', status: 'active', title: '寄回商品' },
+          { key: 'receive', status: 'pending', title: '商家收货' },
+          { key: 'refund', status: 'pending', title: '退款处理' },
+          { key: 'complete', status: 'pending', title: '完成' }
+        ],
+        refundNodes: [
+          { key: 'apply', title: '申请退款', status: 'done', amount: 298 },
+          { key: 'audit', title: '审核通过', status: 'done' },
+          { key: 'refund', title: '退款到账', status: 'pending' }
+        ],
+        canUrge: true,
+        canCancel: true
+      }
+    });
+  </script>
+</body>
+</html>

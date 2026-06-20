@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>退换货进度查询 SDK - Demo</title>
+  <style>
+    body {
+      margin: 0;
+      padding: 20px;
+      background: #f5f7fa;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+    }
+    .page-header {
+      max-width: 800px;
+      margin: 0 auto 20px;
+      padding: 16px 20px;
+      background: linear-gradient(135deg, #1677ff, #69b1ff);
+      border-radius: 8px;
+      color: #fff;
+    }
+    .page-header h1 {
+      margin: 0 0 8px 0;
+      font-size: 20px;
+    }
+    .page-header p {
+      margin: 0;
+      opacity: 0.9;
+      font-size: 13px;
+    }
+    .demo-container {
+      max-width: 800px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 16px;
+      background: #fff;
+      border-radius: 8px;
+      border: 1px solid #e5e7eb;
+    }
+    .controls button {
+      padding: 6px 14px;
+      border: 1px solid #1677ff;
+      background: #fff;
+      color: #1677ff;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 13px;
+      transition: all 0.2s;
+    }
+    .controls button:hover {
+      background: #1677ff;
+      color: #fff;
+    }
+    .controls button.active {
+      background: #1677ff;
+      color: #fff;
+    }
+    .controls .label {
+      align-self: center;
+      color: #6b7280;
+      font-size: 13px;
+      margin-right: 4px;
+    }
+    .event-log {
+      padding: 16px;
+      background: #1f2937;
+      color: #e5e7eb;
+      border-radius: 8px;
+      max-height: 300px;
+      overflow-y: auto;
+      font-family: 'SF Mono', Monaco, 'Courier New', monospace;
+      font-size: 12px;
+      line-height: 1.6;
+    }
+    .event-log .log-item {
+      padding: 4px 0;
+      border-bottom: 1px solid #374151;
+    }
+    .event-log .log-type {
+      display: inline-block;
+      min-width: 120px;
+      color: #69b1ff;
+      font-weight: 600;
+    }
+    .event-log .log-time {
+      color: #9ca3af;
+      margin-right: 8px;
+    }
+  </style>
+</head>
+<body>
+  <div class="page-header">
+    <h1>🛒 退换货进度查询 SDK Demo</h1>
+    <p>电商客服系统快速接入示例 · 支持进度查看、原因选择、凭证上传、多语言、催处理等</p>
+  </div>
+
+  <div class="demo-container">
+    <div class="controls">
+      <span class="label">场景：</span>
+      <button id="btn-progress" class="active">已申请进度查看</button>
+      <button id="btn-submit">新建退换货申请</button>
+      <button id="btn-pending">待审核状态</button>
+      <button id="btn-hide-amount">隐藏金额</button>
+      <button id="btn-destroy">销毁组件</button>
+      <button id="btn-render">重新渲染</button>
+    </div>
+
+    <div id="sdk-container"></div>
+
+    <div>
+      <div style="padding: 8px 12px; background: #e5e7eb; border-radius: 6px 6px 0 0; font-size: 13px; font-weight: 600;">📋 事件日志 (Event Callback)</div>
+      <div id="event-log" class="event-log">
+        <div class="log-item"><span class="log-time">等待事件...</span></div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { ReturnProgressSDK } from '../src/index.ts';
+    import {
+      mockOrder,
+      mockProgress,
+      mockPendingProgress,
+      mockCustomReasons,
+      mockUploadHandler,
+      mockFetchProgress,
+      mockSubmit,
+      mockCancel,
+      mockUrge
+    } from './mock.ts';
+
+    const container = document.getElementById('sdk-container');
+    const eventLog = document.getElementById('event-log');
+
+    function addLog(type, data) {
+      const time = new Date().toLocaleTimeString();
+      const item = document.createElement('div');
+      item.className = 'log-item';
+      item.innerHTML = `<span class="log-time">${time}</span><span class="log-type">[${type}]</span><span>${JSON.stringify(data).slice(0, 120)}</span>`;
+      eventLog.insertBefore(item, eventLog.firstChild);
+    }
+
+    const sdk = new ReturnProgressSDK();
+
+    sdk.init({
+      locale: 'zh-CN',
+      hideAmount: false,
+      currency: 'CNY',
+      reasons: mockCustomReasons,
+      upload: {
+        maxCount: 6,
+        maxSize: 5,
+        accept: ['image/jpeg', 'image/png', 'image/webp'],
+        uploadHandler: mockUploadHandler
+      },
+      urge: {
+        enabled: true,
+        cooldownMinutes: 1,
+        maxTimes: 3,
+        urgeHandler: mockUrge
+      },
+      theme: {
+        primaryColor: '#1677ff',
+        borderRadius: '8px'
+      },
+      submitReturn: mockSubmit,
+      cancelReturn: mockCancel,
+      fetchProgress: mockFetchProgress,
+      onEvent: (type, data) => {
+        addLog(type, data);
+      }
+    });
+
+    let currentMode = 'progress';
+    let hideAmountFlag = false;
+
+    function renderProgress() {
+      sdk.render({
+        container,
+        order: mockOrder,
+        progress: mockProgress,
+        showSubmitPanel: false
+      });
+    }
+
+    function renderSubmit() {
+      sdk.render({
+        container,
+        order: mockOrder,
+        showSubmitPanel: true
+      });
+    }
+
+    function renderPending() {
+      sdk.render({
+        container,
+        order: mockOrder,
+        progress: mockPendingProgress,
+        showSubmitPanel: false
+      });
+    }
+
+    renderProgress();
+
+    document.getElementById('btn-progress').addEventListener('click', function () {
+      this.classList.add('active');
+      document.getElementById('btn-submit').classList.remove('active');
+      document.getElementById('btn-pending').classList.remove('active');
+      currentMode = 'progress';
+      renderProgress();
+    });
+
+    document.getElementById('btn-submit').addEventListener('click', function () {
+      this.classList.add('active');
+      document.getElementById('btn-progress').classList.remove('active');
+      document.getElementById('btn-pending').classList.remove('active');
+      currentMode = 'submit';
+      renderSubmit();
+    });
+
+    document.getElementById('btn-pending').addEventListener('click', function () {
+      this.classList.add('active');
+      document.getElementById('btn-progress').classList.remove('active');
+      document.getElementById('btn-submit').classList.remove('active');
+      currentMode = 'pending';
+      renderPending();
+    });
+
+    document.getElementById('btn-hide-amount').addEventListener('click', function () {
+      hideAmountFlag = !hideAmountFlag;
+      this.textContent = hideAmountFlag ? '显示金额' : '隐藏金额';
+      this.classList.toggle('active', hideAmountFlag);
+      sdk.destroy();
+      sdk.init({
+        locale: 'zh-CN',
+        hideAmount: hideAmountFlag,
+        reasons: mockCustomReasons,
+        upload: { uploadHandler: mockUploadHandler },
+        urge: { enabled: true, urgeHandler: mockUrge },
+        submitReturn: mockSubmit,
+        cancelReturn: mockCancel,
+        onEvent: (type, data) => addLog(type, data)
+      });
+      if (currentMode === 'progress') renderProgress();
+      else if (currentMode === 'submit') renderSubmit();
+      else renderPending();
+    });
+
+    document.getElementById('btn-destroy').addEventListener('click', function () {
+      sdk.destroy();
+      container.innerHTML = '<div style="padding:40px;text-align:center;color:#9ca3af;">组件已销毁，点击"重新渲染"恢复</div>';
+    });
+
+    document.getElementById('btn-render').addEventListener('click', function () {
+      sdk.init({
+        locale: 'zh-CN',
+        hideAmount: hideAmountFlag,
+        reasons: mockCustomReasons,
+        upload: { uploadHandler: mockUploadHandler },
+        urge: { enabled: true, urgeHandler: mockUrge },
+        submitReturn: mockSubmit,
+        cancelReturn: mockCancel,
+        onEvent: (type, data) => addLog(type, data)
+      });
+      if (currentMode === 'progress') renderProgress();
+      else if (currentMode === 'submit') renderSubmit();
+      else renderPending();
+    });
+  </script>
+</body>
+</html>

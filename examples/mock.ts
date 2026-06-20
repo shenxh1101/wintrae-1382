@@ -269,3 +269,82 @@ export async function mockUrge(orderId: string): Promise<void> {
   console.log('Urge processing for order:', orderId);
   await new Promise((r) => setTimeout(r, 500));
 }
+
+export const mockMultiProductOrder: OrderInfo = {
+  orderId: 'ORD20088',
+  orderNo: '2024062200010088',
+  returnType: 'return',
+  products: [
+    {
+      id: 'SKU101',
+      name: '夏季纯棉短袖T恤男宽松半袖',
+      image: 'https://dummyimage.com/200x200/f3f4f6/6b7280&text=T-Shirt',
+      spec: '白色 / L',
+      quantity: 1,
+      price: 89.9
+    },
+    {
+      id: 'SKU102',
+      name: '男士休闲直筒牛仔裤春秋款',
+      image: 'https://dummyimage.com/200x200/f3f4f6/6b7280&text=Jeans',
+      spec: '深蓝 / 31',
+      quantity: 1,
+      price: 179.0
+    },
+    {
+      id: 'SKU103',
+      name: '透气网面运动跑步鞋',
+      image: 'https://dummyimage.com/200x200/f3f4f6/6b7280&text=Shoes',
+      spec: '黑色 / 42',
+      quantity: 1,
+      price: 359.0
+    }
+  ],
+  totalAmount: 627.9,
+  refundAmount: 627.9,
+  createdAt: '2024-06-22T14:20:00+08:00',
+  currency: 'CNY'
+};
+
+export async function mockFetchProgressEmpty(orderId: string): Promise<ReturnProgress | null> {
+  await new Promise((r) => setTimeout(r, 800));
+  return null;
+}
+
+export const mockBackendOrderData = {
+  id: 'ORD99999',
+  order_sn: 'BH20240625-99999',
+  return_type: 'refund_only',
+  items: [
+    {
+      sku_id: 'P001',
+      goods_name: '无线蓝牙耳机',
+      image_url: 'https://dummyimage.com/200x200/f3f4f6/6b7280&text=Earphone',
+      spec_info: '黑色 / 标准版',
+      count: 1,
+      unit_price: 299.0
+    }
+  ],
+  pay_amount: 299.0,
+  create_time: '2024-06-25 10:30:00'
+};
+
+export const mockBackendMappingConfig = {
+  order: {
+    orderId: 'id',
+    orderNo: 'order_sn',
+    returnType: 'return_type',
+    products: 'items',
+    totalAmount: 'pay_amount',
+    createdAt: 'create_time'
+  },
+  product: {
+    id: 'sku_id',
+    name: 'goods_name',
+    image: 'image_url',
+    price: 'unit_price',
+    spec: 'spec_info',
+    quantity: 'count'
+  }
+};
+

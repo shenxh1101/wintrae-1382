@@ -121,12 +121,37 @@ export interface UploadedImage {
   type?: string;
 }
 
-export interface ReturnSubmitData {
-  orderId: string;
+export interface ProductReturnData {
+  productId: string;
   reasonValue: string;
   subReasonValue?: string;
   remark?: string;
   images: UploadedImage[];
+}
+
+export interface ReturnSubmitData {
+  orderId: string;
+  productReturns: ProductReturnData[];
+  reasonValue?: string;
+  subReasonValue?: string;
+  remark?: string;
+  images?: UploadedImage[];
+}
+
+export interface DataMappingConfig {
+  order?: Partial<Record<keyof OrderInfo, string>>;
+  product?: Partial<Record<keyof ProductInfo, string>>;
+  progress?: Partial<Record<keyof ReturnProgress, string>>;
+  progressNode?: Partial<Record<keyof ProgressNode, string>>;
+  audit?: Partial<Record<keyof AuditResult, string>>;
+  address?: Partial<Record<keyof ReturnAddress, string>>;
+  logistics?: Partial<Record<keyof LogisticsInfo, string>>;
+  logisticsEvent?: Partial<Record<keyof LogisticsEvent, string>>;
+  refundNode?: Partial<Record<keyof RefundNode, string>>;
+}
+
+export interface UrgeState {
+  timestamps: number[];
 }
 
 export type SDKEventType =
@@ -178,7 +203,9 @@ export interface SDKConfig {
   upload?: UploadOptions;
   urge?: URGEConfig;
   theme?: Partial<ThemeConfig>;
-  fetchProgress?: (orderId: string) => Promise<ReturnProgress>;
+  dataMapping?: DataMappingConfig;
+  perProductReason?: boolean;
+  fetchProgress?: (orderId: string) => Promise<ReturnProgress | null | undefined>;
   submitReturn?: (data: ReturnSubmitData) => Promise<void>;
   cancelReturn?: (orderId: string, reason?: string) => Promise<void>;
   onEvent?: SDKEventCallback;

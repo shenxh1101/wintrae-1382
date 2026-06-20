@@ -6,20 +6,21 @@ import { eventManager } from '../event';
 export interface ReasonSelectorOptions {
   reasons: ReturnReason[];
   orderId: string;
+  label?: string;
   value?: string;
   subValue?: string;
   onChange?: (value: string, subValue?: string) => void;
 }
 
 export function createReasonSelector(options: ReasonSelectorOptions): HTMLElement {
-  const { reasons, orderId, value = '', subValue = '', onChange } = options;
+  const { reasons, orderId, label, value = '', subValue = '', onChange } = options;
 
   const container = el('div');
 
   const mainLabel = el(
     'label',
     { class: 'rp-form-label rp-form-label--required' },
-    i18n.t('reason.title')
+    label || i18n.t('reason.title')
   );
   container.appendChild(mainLabel);
 

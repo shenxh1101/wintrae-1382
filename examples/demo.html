@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>退换货进度查询 SDK - Demo</title>
   <style>
+    * { box-sizing: border-box; }
     body {
       margin: 0;
       padding: 20px;
@@ -12,24 +13,24 @@
       font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
     }
     .page-header {
-      max-width: 800px;
+      max-width: 880px;
       margin: 0 auto 20px;
-      padding: 16px 20px;
+      padding: 20px 24px;
       background: linear-gradient(135deg, #1677ff, #69b1ff);
-      border-radius: 8px;
+      border-radius: 12px;
       color: #fff;
     }
     .page-header h1 {
       margin: 0 0 8px 0;
-      font-size: 20px;
+      font-size: 22px;
     }
     .page-header p {
       margin: 0;
-      opacity: 0.9;
+      opacity: 0.95;
       font-size: 13px;
     }
     .demo-container {
-      max-width: 800px;
+      max-width: 880px;
       margin: 0 auto;
       display: flex;
       flex-direction: column;
@@ -67,13 +68,59 @@
       color: #6b7280;
       font-size: 13px;
       margin-right: 4px;
+      font-weight: 500;
     }
+    .controls .divider {
+      width: 1px;
+      background: #e5e7eb;
+      margin: 0 4px;
+    }
+    .usage-tabs {
+      display: flex;
+      gap: 0;
+      padding: 0 16px;
+      background: #fff;
+      border: 1px solid #e5e7eb;
+      border-bottom: none;
+      border-radius: 8px 8px 0 0;
+    }
+    .usage-tabs button {
+      padding: 10px 20px;
+      background: none;
+      border: none;
+      border-bottom: 2px solid transparent;
+      color: #6b7280;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 500;
+    }
+    .usage-tabs button.active {
+      color: #1677ff;
+      border-bottom-color: #1677ff;
+    }
+    .usage-code {
+      background: #1f2937;
+      color: #e5e7eb;
+      padding: 16px 20px;
+      border-radius: 0 0 8px 8px;
+      font-family: 'SF Mono', Monaco, 'Courier New', monospace;
+      font-size: 12px;
+      line-height: 1.7;
+      overflow-x: auto;
+      white-space: pre;
+      margin-bottom: 0;
+    }
+    .usage-code .kw { color: #c084fc; }
+    .usage-code .str { color: #4ade80; }
+    .usage-code .num { color: #60a5fa; }
+    .usage-code .cmt { color: #6b7280; }
+    .usage-code .fn { color: #fbbf24; }
     .event-log {
       padding: 16px;
       background: #1f2937;
       color: #e5e7eb;
       border-radius: 8px;
-      max-height: 300px;
+      max-height: 280px;
       overflow-y: auto;
       font-family: 'SF Mono', Monaco, 'Courier New', monospace;
       font-size: 12px;
@@ -85,7 +132,7 @@
     }
     .event-log .log-type {
       display: inline-block;
-      min-width: 120px;
+      min-width: 140px;
       color: #69b1ff;
       font-weight: 600;
     }
@@ -93,20 +140,41 @@
       color: #9ca3af;
       margin-right: 8px;
     }
+    .section-title {
+      font-size: 14px;
+      font-weight: 600;
+      color: #374151;
+      margin: 8px 0;
+      padding-left: 4px;
+    }
   </style>
+  <link rel="stylesheet" href="../dist/style.css" />
 </head>
 <body>
   <div class="page-header">
     <h1>🛒 退换货进度查询 SDK Demo</h1>
-    <p>电商客服系统快速接入示例 · 支持进度查看、原因选择、凭证上传、多语言、催处理等</p>
+    <p>电商客服系统快速接入示例 · 进度查看/原因选择/凭证上传/多语言/催处理/数据映射</p>
   </div>
 
   <div class="demo-container">
+    <div>
+      <div class="section-title">📦 接入方式示例</div>
+      <div class="usage-tabs">
+        <button id="tab-script" class="active">① Script 标签接入</button>
+        <button id="tab-module">② 模块化 import 接入</button>
+      </div>
+      <pre id="usage-code" class="usage-code"></pre>
+    </div>
+
     <div class="controls">
       <span class="label">场景：</span>
       <button id="btn-progress" class="active">已申请进度查看</button>
-      <button id="btn-submit">新建退换货申请</button>
+      <button id="btn-submit">新建申请（单原因）</button>
+      <button id="btn-submit-multi">新建申请（按商品）</button>
       <button id="btn-pending">待审核状态</button>
+      <button id="btn-autofetch">自动查询（加载态）</button>
+      <button id="btn-mapping">字段映射示例</button>
+      <span class="divider"></span>
       <button id="btn-hide-amount">隐藏金额</button>
       <button id="btn-destroy">销毁组件</button>
       <button id="btn-render">重新渲染</button>
@@ -115,7 +183,7 @@
     <div id="sdk-container"></div>
 
     <div>
-      <div style="padding: 8px 12px; background: #e5e7eb; border-radius: 6px 6px 0 0; font-size: 13px; font-weight: 600;">📋 事件日志 (Event Callback)</div>
+      <div style="padding: 8px 12px; background: #e5e7eb; border-radius: 6px 6px 0 0; font-size: 13px; font-weight: 600;">📋 事件日志 (onEvent 回调)</div>
       <div id="event-log" class="event-log">
         <div class="log-item"><span class="log-time">等待事件...</span></div>
       </div>
@@ -123,65 +191,186 @@
   </div>
 
   <script type="module">
-    import { ReturnProgressSDK } from '../src/index.ts';
+    import { ReturnProgressSDK, DataAdapter } from '../src/index.ts';
     import {
       mockOrder,
+      mockMultiProductOrder,
       mockProgress,
       mockPendingProgress,
       mockCustomReasons,
       mockUploadHandler,
       mockFetchProgress,
+      mockFetchProgressEmpty,
       mockSubmit,
       mockCancel,
-      mockUrge
+      mockUrge,
+      mockBackendOrderData,
+      mockBackendMappingConfig
     } from './mock.ts';
 
     const container = document.getElementById('sdk-container');
     const eventLog = document.getElementById('event-log');
+    const usageCode = document.getElementById('usage-code');
+
+    const scriptUsage = `<span class="cmt">// 1. 在页面 head 中引入样式和 SDK</span>
+<span class="kw">&lt;link</span> <span class="str">rel</span>=<span class="str">"stylesheet"</span> <span class="str">href</span>=<span class="str">"/path/to/style.css"</span><span class="kw">&gt;</span>
+<span class="kw">&lt;script</span> <span class="str">src</span>=<span class="str">"/path/to/index.umd.js"</span><span class="kw">&gt;&lt;/script&gt;</span>
+
+<span class="cmt">// 2. 在页面中准备容器</span>
+<span class="kw">&lt;div</span> <span class="str">id</span>=<span class="str">"return-progress-card"</span><span class="kw">&gt;&lt;/div&gt;</span>
+
+<span class="cmt">// 3. 初始化并渲染</span>
+<span class="kw">&lt;script&gt;</span>
+  <span class="kw">const</span> sdk = <span class="kw">new</span> <span class="fn">ReturnProgressSDK</span>();
+
+  sdk.<span class="fn">init</span>({
+    <span class="str">locale</span>: <span class="str">'zh-CN'</span>,
+    <span class="str">currency</span>: <span class="str">'CNY'</span>,
+    <span class="str">onEvent</span>: (type, data) =&gt; {
+      console.<span class="fn">log</span>(<span class="str">'[SDK]'</span>, type, data);
+    },
+    <span class="str">fetchProgress</span>: <span class="kw">async</span> (orderId) =&gt; {
+      <span class="kw">const</span> res = <span class="kw">await</span> <span class="fn">fetch</span>(<span class="str">`/api/return/progress/</span><span class="kw">${</span>orderId<span class="kw">}</span><span class="str">`</span>);
+      <span class="kw">return</span> res.<span class="fn">json</span>();
+    },
+    <span class="str">submitReturn</span>: <span class="kw">async</span> (data) =&gt; {
+      <span class="kw">await</span> <span class="fn">fetch</span>(<span class="str">'/api/return/submit'</span>, {
+        <span class="str">method</span>: <span class="str">'POST'</span>,
+        <span class="str">body</span>: JSON.<span class="fn">stringify</span>(data)
+      });
+    }
+  });
+
+  <span class="cmt">// 渲染卡片 - 只需传订单，SDK 自动查询进度</span>
+  sdk.<span class="fn">render</span>({
+    <span class="str">container</span>: <span class="str">'#return-progress-card'</span>,
+    <span class="str">order</span>: {
+      <span class="str">orderId</span>: <span class="str">'ORD10086'</span>,
+      <span class="str">orderNo</span>: <span class="str">'2024062000010086'</span>,
+      <span class="str">returnType</span>: <span class="str">'return'</span>,
+      <span class="str">products</span>: [{
+        <span class="str">id</span>: <span class="str">'SKU001'</span>,
+        <span class="str">name</span>: <span class="str">'纯棉短袖T恤'</span>,
+        <span class="str">image</span>: <span class="str">'/img/t-shirt.jpg'</span>,
+        <span class="str">quantity</span>: <span class="num">1</span>,
+        <span class="str">price</span>: <span class="num">99.0</span>
+      }],
+      <span class="str">totalAmount</span>: <span class="num">99.0</span>,
+      <span class="str">createdAt</span>: <span class="str">'2024-06-20T10:30:00+08:00'</span>
+    }
+  });
+<span class="kw">&lt;/script&gt;</span>`;
+
+    const moduleUsage = `<span class="cmt">// 1. 安装依赖</span>
+<span class="cmt">// npm install @ecom/return-progress-sdk</span>
+
+<span class="cmt">// 2. 在组件中导入</span>
+<span class="kw">import</span> { ReturnProgressSDK } <span class="kw">from</span> <span class="str">'@ecom/return-progress-sdk'</span>;
+<span class="kw">import</span> <span class="str">'@ecom/return-progress-sdk/dist/style.css'</span>;
+
+<span class="cmt">// 3. React / Vue 等框架中使用</span>
+<span class="kw">const</span> sdk = <span class="kw">new</span> <span class="fn">ReturnProgressSDK</span>();
+
+sdk.<span class="fn">init</span>({
+  <span class="str">locale</span>: <span class="str">'zh-CN'</span>,
+  <span class="str">hideAmount</span>: <span class="kw">false</span>,
+  <span class="str">perProductReason</span>: <span class="kw">true</span>,  <span class="cmt">// 按商品分别选原因</span>
+
+  <span class="cmt">// 字段名映射（当后端返回字段与 SDK 不一致时配置）</span>
+  <span class="str">dataMapping</span>: {
+    <span class="str">order</span>: {
+      <span class="str">orderId</span>: <span class="str">'id'</span>,
+      <span class="str">orderNo</span>: <span class="str">'order_sn'</span>,
+      <span class="str">returnType</span>: <span class="str">'return_type'</span>,
+      <span class="str">products</span>: <span class="str">'items'</span>,
+      <span class="str">totalAmount</span>: <span class="str">'pay_amount'</span>
+    },
+    <span class="str">product</span>: {
+      <span class="str">price</span>: <span class="str">'unit_price'</span>
+    }
+  },
+
+  <span class="cmt">// 按商品分别选原因提交时，宿主系统接收的数据结构</span>
+  <span class="str">submitReturn</span>: <span class="kw">async</span> (data) =&gt; {
+    <span class="cmt">// data 包含 productReturns 数组，每个商品的原因/备注/图片</span>
+    <span class="cmt">// { orderId: '...', productReturns: [{ productId, reasonValue, images, ... }] }</span>
+    <span class="kw">await</span> api.<span class="fn">submitReturn</span>(data);
+  },
+
+  <span class="str">onEvent</span>: (type, data) =&gt; {
+    <span class="cmt">// 所有用户行为都通过这里回传</span>
+    track.<span class="fn">event</span>(<span class="str">`sdk_</span><span class="kw">${</span>type<span class="kw">}</span><span class="str">`</span>, data);
+  }
+});
+
+sdk.<span class="fn">render</span>({
+  <span class="str">container</span>: <span class="str">'#return-progress-card'</span>,
+  <span class="str">order</span>: orderData
+});`;
+
+    usageCode.innerHTML = scriptUsage;
+
+    document.getElementById('tab-script').addEventListener('click', function () {
+      this.classList.add('active');
+      document.getElementById('tab-module').classList.remove('active');
+      usageCode.innerHTML = scriptUsage;
+    });
+
+    document.getElementById('tab-module').addEventListener('click', function () {
+      this.classList.add('active');
+      document.getElementById('tab-script').classList.remove('active');
+      usageCode.innerHTML = moduleUsage;
+    });
 
     function addLog(type, data) {
       const time = new Date().toLocaleTimeString();
       const item = document.createElement('div');
       item.className = 'log-item';
-      item.innerHTML = `<span class="log-time">${time}</span><span class="log-type">[${type}]</span><span>${JSON.stringify(data).slice(0, 120)}</span>`;
+      const dataStr = JSON.stringify(data).slice(0, 150);
+      item.innerHTML = `<span class="log-time">${time}</span><span class="log-type">[${type}]</span><span>${dataStr}</span>`;
       eventLog.insertBefore(item, eventLog.firstChild);
     }
 
-    const sdk = new ReturnProgressSDK();
-
-    sdk.init({
-      locale: 'zh-CN',
-      hideAmount: false,
-      currency: 'CNY',
-      reasons: mockCustomReasons,
-      upload: {
-        maxCount: 6,
-        maxSize: 5,
-        accept: ['image/jpeg', 'image/png', 'image/webp'],
-        uploadHandler: mockUploadHandler
-      },
-      urge: {
-        enabled: true,
-        cooldownMinutes: 1,
-        maxTimes: 3,
-        urgeHandler: mockUrge
-      },
-      theme: {
-        primaryColor: '#1677ff',
-        borderRadius: '8px'
-      },
-      submitReturn: mockSubmit,
-      cancelReturn: mockCancel,
-      fetchProgress: mockFetchProgress,
-      onEvent: (type, data) => {
-        addLog(type, data);
-      }
-    });
-
+    let sdk = new ReturnProgressSDK();
     let currentMode = 'progress';
     let hideAmountFlag = false;
+    let perProductFlag = false;
+
+    function initSDK(opts = {}) {
+      sdk = new ReturnProgressSDK();
+      sdk.init({
+        locale: 'zh-CN',
+        hideAmount: hideAmountFlag,
+        currency: 'CNY',
+        perProductReason: perProductFlag,
+        reasons: mockCustomReasons,
+        upload: {
+          maxCount: 6,
+          maxSize: 5,
+          accept: ['image/jpeg', 'image/png', 'image/webp'],
+          uploadHandler: mockUploadHandler
+        },
+        urge: {
+          enabled: true,
+          cooldownMinutes: 1,
+          maxTimes: 3,
+          urgeHandler: mockUrge
+        },
+        theme: {
+          primaryColor: '#1677ff',
+          borderRadius: '8px'
+        },
+        submitReturn: mockSubmit,
+        cancelReturn: mockCancel,
+        ...opts,
+        onEvent: (type, data) => {
+          addLog(type, data);
+        }
+      });
+    }
 
     function renderProgress() {
+      initSDK();
       sdk.render({
         container,
         order: mockOrder,
@@ -191,6 +380,8 @@
     }
 
     function renderSubmit() {
+      perProductFlag = false;
+      initSDK();
       sdk.render({
         container,
         order: mockOrder,
@@ -198,7 +389,18 @@
       });
     }
 
+    function renderSubmitMulti() {
+      perProductFlag = true;
+      initSDK();
+      sdk.render({
+        container,
+        order: mockMultiProductOrder,
+        showSubmitPanel: true
+      });
+    }
+
     function renderPending() {
+      initSDK();
       sdk.render({
         container,
         order: mockOrder,
@@ -207,50 +409,71 @@
       });
     }
 
+    function renderAutoFetch() {
+      initSDK({ fetchProgress: mockFetchProgress });
+      sdk.render({
+        container,
+        order: mockOrder
+      });
+    }
+
+    function renderMapping() {
+      const adapter = new DataAdapter(mockBackendMappingConfig);
+      const mappedOrder = adapter.mapOrder(mockBackendOrderData);
+      addLog('mapping_result', mappedOrder);
+
+      initSDK();
+      sdk.render({
+        container,
+        order: mappedOrder,
+        progress: mockProgress,
+        showSubmitPanel: false
+      });
+    }
+
     renderProgress();
 
     document.getElementById('btn-progress').addEventListener('click', function () {
-      this.classList.add('active');
-      document.getElementById('btn-submit').classList.remove('active');
-      document.getElementById('btn-pending').classList.remove('active');
+      setActiveBtn(this);
       currentMode = 'progress';
       renderProgress();
     });
 
     document.getElementById('btn-submit').addEventListener('click', function () {
-      this.classList.add('active');
-      document.getElementById('btn-progress').classList.remove('active');
-      document.getElementById('btn-pending').classList.remove('active');
+      setActiveBtn(this);
       currentMode = 'submit';
       renderSubmit();
     });
 
+    document.getElementById('btn-submit-multi').addEventListener('click', function () {
+      setActiveBtn(this);
+      currentMode = 'submit-multi';
+      renderSubmitMulti();
+    });
+
     document.getElementById('btn-pending').addEventListener('click', function () {
-      this.classList.add('active');
-      document.getElementById('btn-progress').classList.remove('active');
-      document.getElementById('btn-submit').classList.remove('active');
+      setActiveBtn(this);
       currentMode = 'pending';
       renderPending();
+    });
+
+    document.getElementById('btn-autofetch').addEventListener('click', function () {
+      setActiveBtn(this);
+      currentMode = 'autofetch';
+      renderAutoFetch();
+    });
+
+    document.getElementById('btn-mapping').addEventListener('click', function () {
+      setActiveBtn(this);
+      currentMode = 'mapping';
+      renderMapping();
     });
 
     document.getElementById('btn-hide-amount').addEventListener('click', function () {
       hideAmountFlag = !hideAmountFlag;
       this.textContent = hideAmountFlag ? '显示金额' : '隐藏金额';
       this.classList.toggle('active', hideAmountFlag);
-      sdk.destroy();
-      sdk.init({
-        locale: 'zh-CN',
-        hideAmount: hideAmountFlag,
-        reasons: mockCustomReasons,
-        upload: { uploadHandler: mockUploadHandler },
-        urge: { enabled: true, urgeHandler: mockUrge },
-        submitReturn: mockSubmit,
-        cancelReturn: mockCancel,
-        onEvent: (type, data) => addLog(type, data)
-      });
-      if (currentMode === 'progress') renderProgress();
-      else if (currentMode === 'submit') renderSubmit();
-      else renderPending();
+      rerenderCurrent();
     });
 
     document.getElementById('btn-destroy').addEventListener('click', function () {
@@ -259,20 +482,26 @@
     });
 
     document.getElementById('btn-render').addEventListener('click', function () {
-      sdk.init({
-        locale: 'zh-CN',
-        hideAmount: hideAmountFlag,
-        reasons: mockCustomReasons,
-        upload: { uploadHandler: mockUploadHandler },
-        urge: { enabled: true, urgeHandler: mockUrge },
-        submitReturn: mockSubmit,
-        cancelReturn: mockCancel,
-        onEvent: (type, data) => addLog(type, data)
+      rerenderCurrent();
+    });
+
+    function setActiveBtn(btn) {
+      document.querySelectorAll('.controls button').forEach(b => {
+        if (b.id.startsWith('btn-') && b.id !== 'btn-hide-amount' && b.id !== 'btn-destroy' && b.id !== 'btn-render') {
+          b.classList.remove('active');
+        }
       });
+      btn.classList.add('active');
+    }
+
+    function rerenderCurrent() {
       if (currentMode === 'progress') renderProgress();
       else if (currentMode === 'submit') renderSubmit();
-      else renderPending();
-    });
+      else if (currentMode === 'submit-multi') renderSubmitMulti();
+      else if (currentMode === 'pending') renderPending();
+      else if (currentMode === 'autofetch') renderAutoFetch();
+      else if (currentMode === 'mapping') renderMapping();
+    }
   </script>
 </body>
 </html>

@@ -94,6 +94,8 @@ const zhCN: Record<string, string> = {
   'actions.cancelConfirm': '确定要取消退换货申请吗？',
   'actions.cancelReason': '请选择取消原因',
   'actions.cancelSuccess': '申请已取消',
+  'actions.newReturn': '新建退换货申请',
+  'product.reason.label': '退换货原因（商品 {{index}}）',
 
   'reason.title': '退换货原因',
   'reason.placeholder': '请选择退换货原因',
@@ -129,6 +131,10 @@ const zhCN: Record<string, string> = {
   'error.fetch': '获取进度失败',
   'error.validation': '表单验证失败',
   'error.unknown': '未知错误',
+  'error.mapping': '数据格式错误',
+  'error.mappingField': '错误字段',
+  'error.mappingMsg': '错误信息',
+  'error.mappingHint': '请检查 dataMapping 配置是否正确，或联系客服系统管理员',
 
   'lang.switch': '切换语言',
   'lang.zh-CN': '简体中文',
@@ -230,6 +236,8 @@ const enUS: Record<string, string> = {
   'actions.cancelConfirm': 'Are you sure to cancel?',
   'actions.cancelReason': 'Please select a reason',
   'actions.cancelSuccess': 'Cancelled successfully',
+  'actions.newReturn': 'New Return Application',
+  'product.reason.label': 'Return Reason (Product {{index}})',
 
   'reason.title': 'Reason',
   'reason.placeholder': 'Please select a reason',
@@ -265,6 +273,10 @@ const enUS: Record<string, string> = {
   'error.fetch': 'Failed to fetch progress',
   'error.validation': 'Validation failed',
   'error.unknown': 'Unknown error',
+  'error.mapping': 'Data format error',
+  'error.mappingField': 'Invalid field',
+  'error.mappingMsg': 'Error message',
+  'error.mappingHint': 'Please check your dataMapping configuration, or contact your system administrator',
 
   'lang.switch': 'Language',
   'lang.zh-CN': '简体中文',
@@ -366,6 +378,8 @@ const jaJP: Record<string, string> = {
   'actions.cancelConfirm': '本当にキャンセルしますか？',
   'actions.cancelReason': 'キャンセル理由を選択してください',
   'actions.cancelSuccess': 'キャンセルしました',
+  'actions.newReturn': '新規返品申請',
+  'product.reason.label': '返品理由（商品 {{index}}）',
 
   'reason.title': '返品理由',
   'reason.placeholder': '返品理由を選択してください',
@@ -401,6 +415,10 @@ const jaJP: Record<string, string> = {
   'error.fetch': '進捗の取得に失敗しました',
   'error.validation': '入力に誤りがあります',
   'error.unknown': '不明なエラー',
+  'error.mapping': 'データ形式エラー',
+  'error.mappingField': '不正なフィールド',
+  'error.mappingMsg': 'エラーメッセージ',
+  'error.mappingHint': 'dataMapping設定を確認するか、システム管理者にお問い合わせください',
 
   'lang.switch': '言語',
   'lang.zh-CN': '简体中文',

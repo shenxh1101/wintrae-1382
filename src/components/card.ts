@@ -8,7 +8,10 @@ import type {
   ThemeConfig,
   URGEConfig,
   ReturnAddress,
-  ProgressStatus
+  ProgressStatus,
+  UrgeState,
+  ProductReturnData,
+  ReturnSubmitData
 } from '../types';
 import { i18n } from '../i18n';
 import { eventManager } from '../event';
@@ -35,17 +38,14 @@ export interface CardOptions {
   uploadConfig?: UploadOptions;
   urgeConfig?: URGEConfig;
   theme?: Partial<ThemeConfig>;
+  perProductReason?: boolean;
+  urgeState?: UrgeState;
   showLangSwitcher?: boolean;
   locales?: Locale[];
-  onSubmit?: (data: {
-    orderId: string;
-    reasonValue: string;
-    subReasonValue?: string;
-    remark?: string;
-    images: UploadedImage[];
-  }) => Promise<void>;
+  onSubmit?: (data: ReturnSubmitData) => Promise<void>;
   onCancel?: (orderId: string, reason?: string) => Promise<void>;
   onUrge?: (orderId: string) => Promise<void>;
+  onUrgeStateChange?: (state: UrgeState) => void;
   onLocaleChange?: (locale: Locale) => void;
   onRerender?: () => void;
 }
@@ -82,23 +82,43 @@ export function createCard(options: CardOptions): HTMLElement {
     uploadConfig = {},
     urgeConfig = { enabled: false },
     theme: customTheme,
+    perProductReason = false,
+    urgeState: initialUrgeState,
     showLangSwitcher = true,
     locales,
     onSubmit,
     onCancel,
     onUrge,
+    onUrgeStateChange,
     onLocaleChange,
     onRerender
   } = options;
 
   const theme = mergeTheme(customTheme);
-  const urgeTimestamps: number[] = [];
+  const urgeState: UrgeState = initialUrgeState || { timestamps: [] };
 
   const wrapper = el('div', { class: 'rp-sdk' });
   applyTheme(wrapper, theme);
 
   const card = el('div', { class: 'rp-card' });
   wrapper.appendChild(card);
+
+  interface ProductFormState {
+    reasonValue: string;
+    subReasonValue: string;
+    remarkValue: string;
+    uploadedImages: UploadedImage[];
+  }
+
+  const productFormStates: Record<string, ProductFormState> = {};
+  order.products.forEach((p) => {
+    productFormStates[p.id] = {
+      reasonValue: '',
+      subReasonValue: '',
+      remarkValue: '',
+      uploadedImages: []
+    };
+  });
 
   let reasonValue = '';
   let subReasonValue = '';
@@ -511,14 +531,14 @@ export function createCard(options: CardOptions): HTMLElement {
         eventManager.emitClick('urge', order.orderId);
         const cooldown = (urgeConfig.cooldownMinutes ?? 5) * 60 * 1000;
         const now = Date.now();
-        while (urgeTimestamps.length > 0 && urgeTimestamps[0] < now - cooldown) {
-          urgeTimestamps.shift();
+        while (urgeState.timestamps.length > 0 && urgeState.timestamps[0] < now - cooldown) {
+          urgeState.timestamps.shift();
         }
-        if (urgeConfig.maxTimes && urgeTimestamps.length >= urgeConfig.maxTimes) {
-          showToast(i18n.t('actions.urgeMaxTimes'), 'warning');
+        if (urgeConfig.maxTimes && urgeState.timestamps.length >= urgeConfig.maxTimes) {
+          showToast(i18n.t('actions.urgeMaxTimes', { maxTimes: String(urgeConfig.maxTimes) }), 'warning');
           return;
         }
-        if (urgeTimestamps.length > 0 && now - urgeTimestamps[urgeTimestamps.length - 1] < cooldown) {
+        if (urgeState.timestamps.length > 0 && now - urgeState.timestamps[urgeState.timestamps.length - 1] < cooldown) {
           showToast(i18n.t('actions.urgeCooldown'), 'warning');
           return;
         }
@@ -531,7 +551,8 @@ export function createCard(options: CardOptions): HTMLElement {
           } else if (onUrge) {
             await onUrge(order.orderId);
           }
-          urgeTimestamps.push(now);
+          urgeState.timestamps.push(now);
+          onUrgeStateChange?.(urgeState);
           showToast(i18n.t('actions.urgeSuccess'), 'success');
           eventManager.emitUrge(order.orderId);
         } catch (err) {
@@ -590,57 +611,148 @@ export function createCard(options: CardOptions): HTMLElement {
   const renderSubmitForm = (parent: HTMLElement) => {
     const section = el('div', { class: 'rp-section' });
 
-    const reasonGroup = el('div', { class: 'rp-form-group' });
-    reasonGroup.appendChild(
-      createReasonSelector({
-        reasons,
-        orderId: order.orderId,
-        value: reasonValue,
-        subValue: subReasonValue,
-        onChange: (v, sv) => {
-          reasonValue = v;
-          subReasonValue = sv || '';
-        }
-      })
-    );
-    section.appendChild(reasonGroup);
+    if (perProductReason) {
+      order.products.forEach((product, index) => {
+        const productCard = el('div', { class: 'rp-product-form-card' });
+        const state = productFormStates[product.id];
 
-    const remarkGroup = el('div', { class: 'rp-form-group' });
-    const remarkLabel = el('label', { class: 'rp-form-label' }, i18n.t('remark.title'));
-    remarkGroup.appendChild(remarkLabel);
-    const textarea = el('textarea', {
-      class: 'rp-textarea',
-      placeholder: i18n.t('remark.placeholder'),
-      maxlength: '500',
-      rows: '4'
-    }) as HTMLTextAreaElement;
-    if (remarkValue) textarea.value = remarkValue;
-    textarea.addEventListener('input', () => {
-      remarkValue = textarea.value;
-      const count = textarea.value.length;
-      counter.textContent = `${count}/500`;
-    });
-    remarkGroup.appendChild(textarea);
-    const counter = el(
-      'span',
-      { class: 'rp-textarea-count' },
-      `${remarkValue.length}/500`
-    );
-    remarkGroup.appendChild(counter);
-    section.appendChild(remarkGroup);
+        const productHeader = el('div', { class: 'rp-product-form-header' });
+        const productImg = el('img', {
+          src: product.image,
+          alt: product.name,
+          class: 'rp-product-form-image'
+        }) as HTMLImageElement;
+        productImg.onerror = () => {
+          productImg.src =
+            'data:image/svg+xml,' +
+            encodeURIComponent(
+              `<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48"><rect width="48" height="48" fill="#f3f4f6"/><text x="50%" y="50%" text-anchor="middle" dy=".3em" fill="#9ca3af" font-size="12">N/A</text></svg>`
+            );
+        };
+        productHeader.appendChild(productImg);
 
-    const uploadGroup = el('div', { class: 'rp-form-group' });
-    uploadGroup.appendChild(
-      createImageUpload({
-        orderId: order.orderId,
-        config: uploadConfig,
-        value: uploadedImages,
-        onChange: (images) => {
-          uploadedImages = images;
+        const productMeta = el('div', { class: 'rp-product-form-meta' });
+        productMeta.appendChild(el('div', { class: 'rp-product-form-name' }, product.name));
+        if (product.spec) {
+          productMeta.appendChild(el('div', { class: 'rp-product-form-spec' }, product.spec));
         }
-      })
-    );
-    section.appendChild(uploadGroup);
+        productMeta.appendChild(
+          el('div', { class: 'rp-product-form-price' }, [
+            `x${product.quantity} `,
+            formatAmount(product.price, hideAmount, currency)
+          ])
+        );
+        productHeader.appendChild(productMeta);
+        productCard.appendChild(productHeader);
+
+        const reasonGroup = el('div', { class: 'rp-form-group' });
+        reasonGroup.appendChild(
+          createReasonSelector({
+            reasons,
+            orderId: order.orderId,
+            label: i18n.t('product.reason.label', { index: String(index + 1) }),
+            value: state.reasonValue,
+            subValue: state.subReasonValue,
+            onChange: (v, sv) => {
+              state.reasonValue = v;
+              state.subReasonValue = sv || '';
+            }
+          })
+        );
+        productCard.appendChild(reasonGroup);
+
+        const remarkGroup = el('div', { class: 'rp-form-group' });
+        const remarkLabel = el('label', { class: 'rp-form-label' }, i18n.t('remark.title'));
+        remarkGroup.appendChild(remarkLabel);
+        const textarea = el('textarea', {
+          class: 'rp-textarea',
+          placeholder: i18n.t('remark.placeholder'),
+          maxlength: '500',
+          rows: '3',
+          'data-product-id': product.id
+        }) as HTMLTextAreaElement;
+        if (state.remarkValue) textarea.value = state.remarkValue;
+        textarea.addEventListener('input', () => {
+          state.remarkValue = textarea.value;
+          counter.textContent = `${textarea.value.length}/500`;
+        });
+        remarkGroup.appendChild(textarea);
+        const counter = el(
+          'span',
+          { class: 'rp-textarea-count' },
+          `${state.remarkValue.length}/500`
+        );
+        remarkGroup.appendChild(counter);
+        productCard.appendChild(remarkGroup);
+
+        const uploadGroup = el('div', { class: 'rp-form-group' });
+        uploadGroup.appendChild(
+          createImageUpload({
+            orderId: order.orderId,
+            config: uploadConfig,
+            value: state.uploadedImages,
+            onChange: (images) => {
+              state.uploadedImages = images;
+            }
+          })
+        );
+        productCard.appendChild(uploadGroup);
+
+        section.appendChild(productCard);
+      });
+    } else {
+      const reasonGroup = el('div', { class: 'rp-form-group' });
+      reasonGroup.appendChild(
+        createReasonSelector({
+          reasons,
+          orderId: order.orderId,
+          value: reasonValue,
+          subValue: subReasonValue,
+          onChange: (v, sv) => {
+            reasonValue = v;
+            subReasonValue = sv || '';
+          }
+        })
+      );
+      section.appendChild(reasonGroup);
+
+      const remarkGroup = el('div', { class: 'rp-form-group' });
+      const remarkLabel = el('label', { class: 'rp-form-label' }, i18n.t('remark.title'));
+      remarkGroup.appendChild(remarkLabel);
+      const textarea = el('textarea', {
+        class: 'rp-textarea',
+        placeholder: i18n.t('remark.placeholder'),
+        maxlength: '500',
+        rows: '4'
+      }) as HTMLTextAreaElement;
+      if (remarkValue) textarea.value = remarkValue;
+      textarea.addEventListener('input', () => {
+        remarkValue = textarea.value;
+        const count = textarea.value.length;
+        counter.textContent = `${count}/500`;
+      });
+      remarkGroup.appendChild(textarea);
+      const counter = el(
+        'span',
+        { class: 'rp-textarea-count' },
+        `${remarkValue.length}/500`
+      );
+      remarkGroup.appendChild(counter);
+      section.appendChild(remarkGroup);
+
+      const uploadGroup = el('div', { class: 'rp-form-group' });
+      uploadGroup.appendChild(
+        createImageUpload({
+          orderId: order.orderId,
+          config: uploadConfig,
+          value: uploadedImages,
+          onChange: (images) => {
+            uploadedImages = images;
+          }
+        })
+      );
+      section.appendChild(uploadGroup);
+    }
 
     parent.appendChild(section);
 
@@ -651,34 +763,83 @@ export function createCard(options: CardOptions): HTMLElement {
       i18n.t('common.submit')
     );
     submitBtn.addEventListener('click', async () => {
-      const requirement = getReasonRequirement(reasons, reasonValue, subReasonValue);
+      let submitData: ReturnSubmitData;
 
-      if (!reasonValue) {
-        showToast(i18n.t('error.validation'), 'warning');
-        return;
-      }
-      if (requirement.requiredImages && uploadedImages.length === 0) {
-        showToast(i18n.t('upload.title') + i18n.t('common.required'), 'warning');
-        return;
-      }
-      if (requirement.requiredRemark && !remarkValue.trim()) {
-        showToast(i18n.t('remark.title') + i18n.t('common.required'), 'warning');
-        return;
-      }
+      if (perProductReason) {
+        const productReturns: ProductReturnData[] = [];
+        let hasError = false;
 
-      submitBtn.classList.add('rp-btn--loading');
-      (submitBtn as HTMLButtonElement).disabled = true;
-      try {
-        const data = {
+        for (const product of order.products) {
+          const state = productFormStates[product.id];
+          const requirement = getReasonRequirement(
+            reasons,
+            state.reasonValue,
+            state.subReasonValue
+          );
+
+          if (!state.reasonValue) {
+            showToast(`${product.name}: ${i18n.t('reason.title')}${i18n.t('common.required')}`, 'warning');
+            hasError = true;
+            break;
+          }
+          if (requirement.requiredImages && state.uploadedImages.length === 0) {
+            showToast(`${product.name}: ${i18n.t('upload.title')}${i18n.t('common.required')}`, 'warning');
+            hasError = true;
+            break;
+          }
+          if (requirement.requiredRemark && !state.remarkValue.trim()) {
+            showToast(`${product.name}: ${i18n.t('remark.title')}${i18n.t('common.required')}`, 'warning');
+            hasError = true;
+            break;
+          }
+
+          productReturns.push({
+            productId: product.id,
+            reasonValue: state.reasonValue,
+            subReasonValue: state.subReasonValue || undefined,
+            remark: state.remarkValue || undefined,
+            images: state.uploadedImages
+          });
+        }
+
+        if (hasError) return;
+
+        submitData = {
           orderId: order.orderId,
+          productReturns
+        };
+      } else {
+        const requirement = getReasonRequirement(reasons, reasonValue, subReasonValue);
+
+        if (!reasonValue) {
+          showToast(i18n.t('error.validation'), 'warning');
+          return;
+        }
+        if (requirement.requiredImages && uploadedImages.length === 0) {
+          showToast(i18n.t('upload.title') + i18n.t('common.required'), 'warning');
+          return;
+        }
+        if (requirement.requiredRemark && !remarkValue.trim()) {
+          showToast(i18n.t('remark.title') + i18n.t('common.required'), 'warning');
+          return;
+        }
+
+        submitData = {
+          orderId: order.orderId,
+          productReturns: [],
           reasonValue,
           subReasonValue: subReasonValue || undefined,
           remark: remarkValue || undefined,
           images: uploadedImages
         };
-        eventManager.emitSubmit(order.orderId, data);
+      }
+
+      submitBtn.classList.add('rp-btn--loading');
+      (submitBtn as HTMLButtonElement).disabled = true;
+      try {
+        eventManager.emitSubmit(order.orderId, submitData);
         if (onSubmit) {
-          await onSubmit(data);
+          await onSubmit(submitData);
         }
         showToast(i18n.t('common.submit'), 'success');
         onRerender?.();
